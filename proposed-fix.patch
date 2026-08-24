@@ -1,0 +1,67 @@
+diff --git a/src/createAnimatedComponent/AnimatedComponent.tsx b/src/createAnimatedComponent/AnimatedComponent.tsx
+index fcead1cf3227810caa7af4e5d4ca41e54fb50d73..19896ccf6293a072c90284776626495c71ddec7c 100644
+--- a/src/createAnimatedComponent/AnimatedComponent.tsx
++++ b/src/createAnimatedComponent/AnimatedComponent.tsx
+@@ -25,6 +25,8 @@ import type { CustomConfig } from '../layoutReanimation/web/config';
+ import { addHTMLMutationObserver } from '../layoutReanimation/web/domUtils';
+ import { PropsRegistryGarbageCollector } from '../PropsRegistryGarbageCollector';
+ import type { ReanimatedHTMLElement } from '../ReanimatedModule/js-reanimated';
++import { ReducedMotionManager } from '../ReducedMotion';
++import { ReduceMotion } from '../commonTypes';
+ import { updateLayoutAnimations } from '../UpdateLayoutAnimations';
+ import type {
+   AnimatedComponentProps,
+@@ -43,6 +45,29 @@ import { NativeEventsManager } from './NativeEventsManager';
+ import { PropsFilter } from './PropsFilter';
+ import { filterStyles, flattenArray } from './utils';
+ 
++/**
++ * Resolves whether a layout transition should be suppressed by the reduced-motion
++ * setting, honouring an explicit `.reduceMotion(...)` on the builder and falling back
++ * to the system value for `ReduceMotion.System` (the default) or a bare config.
++ */
++function shouldSkipLayoutForReducedMotion(config: unknown): boolean {
++  const getReduceMotion = (
++    config as { getReduceMotion?: () => ReduceMotion } | undefined
++  )?.getReduceMotion;
++  const configured =
++    typeof getReduceMotion === 'function'
++      ? getReduceMotion.call(config)
++      : undefined;
++  if (configured === ReduceMotion.Never) {
++    return false;
++  }
++  if (configured === ReduceMotion.Always) {
++    return true;
++  }
++  return ReducedMotionManager.jsValue;
++}
++
++
+ let id = 0;
+ 
+ // is-tree-shakable-suppress
+@@ -419,12 +444,22 @@ export default class AnimatedComponent
+       );
+     }
+ 
++    // Under reduced motion a layout transition is meant to complete on its first
++    // frame at the target values (see `animation/util.ts` `onStart`), but the Fabric
++    // commit path never flushes that instantly-finished frame — the mounted view is
++    // left at its pre-change layout. Clearing the registration instead lets Fabric's
++    // normal mount instruction through, which is the correct no-motion behaviour.
++    const skipForReducedMotion =
++      type === LayoutAnimationType.LAYOUT &&
++      currentConfig !== undefined &&
++      shouldSkipLayoutForReducedMotion(currentConfig);
++
+     updateLayoutAnimations(
+       type === LayoutAnimationType.ENTERING
+         ? this.reanimatedID
+         : this.getComponentViewTag(),
+       type,
+-      currentConfig && maybeBuild(currentConfig)
++      skipForReducedMotion ? undefined : currentConfig && maybeBuild(currentConfig)
+     );
+   }
+ 
