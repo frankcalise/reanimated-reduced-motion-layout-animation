@@ -26,8 +26,8 @@ physical device.
 | `expo` | 57.0.16 |
 | Architecture | Fabric (New Architecture) |
 | JavaScript runtime | Hermes |
-| Simulator | iOS 26.4, iPhone 17 Pro |
-| Device | iOS 26.6 |
+| Simulator | iPhone 17 Pro, iOS 26.4 |
+| Device | iPhone 12 mini, iOS 26.6 |
 
 Version 4.6.0 also contains the defect. Read [Status in version 4.6.0](#status-in-version-460).
 
